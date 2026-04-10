@@ -1,4 +1,4 @@
-import { useState, useEffect, type ChangeEvent } from 'react';
+import { useState, useEffect, useCallback, type ChangeEvent } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { Card, Button, Input, Textarea } from '../ui';
 import { useApp } from '../../stores/AppContext';
@@ -10,6 +10,26 @@ export function OnboardingPage() {
   const { analyzeAndCreateProfile, generateAvatar, isLoading } = useApp();
   
   const [step, setStep] = useState(1);
+  const [analysisStep, setAnalysisStep] = useState(0);
+  const analysisMessages = [
+    "Scanning user bio and reference links...",
+    "Extracting key concepts and ideological patterns...",
+    "Building cognitive perception matrix...",
+    "Generating linguistic style profile...",
+    "Synthesizing digital twin consciousness...",
+    "Initializing DUET protocol..."
+  ];
+
+  useEffect(() => {
+    let interval: ReturnType<typeof setInterval>;
+    if (isLoading && step === 4) {
+      interval = setInterval(() => {
+        setAnalysisStep(prev => (prev < analysisMessages.length - 1 ? prev + 1 : prev));
+      }, 3000);
+    }
+    return () => clearInterval(interval!);
+  }, [isLoading, step, analysisMessages.length]);
+
   const [formData, setFormData] = useState({
     name: '',
     bio: '',
@@ -21,11 +41,7 @@ export function OnboardingPage() {
   const [loadingModels, setLoadingModels] = useState(false);
   const [error, setError] = useState('');
 
-  useEffect(() => {
-    loadModels(formData.provider);
-  }, [formData.provider]);
-
-  const loadModels = async (provider: AIProvider) => {
+  const loadModels = useCallback(async (provider: AIProvider) => {
     setLoadingModels(true);
     const fetchedModels = await modelService.getModelsForProvider(provider);
     setModels(fetchedModels);
@@ -33,7 +49,18 @@ export function OnboardingPage() {
       setFormData(prev => ({ ...prev, model: fetchedModels[0].id }));
     }
     setLoadingModels(false);
-  };
+  }, [formData.model]);
+
+  useEffect(() => {
+    let mounted = true;
+    const fetch = async () => {
+      await loadModels(formData.provider);
+    };
+    if (mounted) {
+      void fetch();
+    }
+    return () => { mounted = false; };
+  }, [formData.provider, loadModels]);
 
   const handleProviderChange = (provider: AIProvider) => {
     setFormData(prev => ({
@@ -84,153 +111,208 @@ export function OnboardingPage() {
       <div className="w-full max-w-2xl">
         <div className="text-center mb-8">
           <h1 className="text-4xl font-heading text-accent-primary mb-2">DUET</h1>
-          <p className="text-text-secondary">Digital Twin Technology</p>
+          <p className="text-text-secondary font-mono tracking-widest text-xs uppercase">Digital Twin Technology Application</p>
         </div>
 
-        <div className="flex justify-center gap-2 mb-8">
+        <div className="flex justify-center gap-3 mb-8">
           {[1, 2, 3, 4].map(s => (
             <div
               key={s}
-              className={`w-3 h-3 rounded-full transition-all ${
-                step >= s ? 'bg-accent-primary' : 'bg-bg-tertiary'
+              className={`h-1 rounded-full transition-all duration-500 ${
+                step === s ? 'w-8 bg-accent-primary' : step > s ? 'w-4 bg-accent-primary/40' : 'w-4 bg-bg-tertiary'
               }`}
             />
           ))}
         </div>
 
-        <Card className="space-y-6">
+        <Card className="space-y-6 relative overflow-hidden border-accent-primary/20 shadow-2xl bg-bg-secondary/80 backdrop-blur-xl">
+          <div className="absolute top-0 left-0 w-full h-1 bg-gradient-to-r from-accent-primary via-accent-secondary to-accent-tertiary"></div>
+
           {step === 1 && (
-            <>
-              <h2 className="text-xl font-heading text-text-primary mb-4">Create Your Digital Twin</h2>
-              <Input
-                label="Your Name"
-                placeholder="Enter your name"
-                value={formData.name}
-                onChange={(e: ChangeEvent<HTMLInputElement>) => setFormData(prev => ({ ...prev, name: e.target.value }))}
-              />
-              <Textarea
-                label="Your Bio"
-                placeholder="Write a short bio describing yourself, your beliefs, interests, and how you see the world..."
-                rows={6}
-                value={formData.bio}
-                onChange={(e: ChangeEvent<HTMLTextAreaElement>) => setFormData(prev => ({ ...prev, bio: e.target.value }))}
-              />
-              <Textarea
-                label="Reference Links (optional)"
-                placeholder="Enter one URL per line - articles, social profiles, websites that represent your worldview..."
-                rows={3}
-                value={formData.referenceLinks}
-                onChange={(e: ChangeEvent<HTMLTextAreaElement>) => setFormData(prev => ({ ...prev, referenceLinks: e.target.value }))}
-              />
-              <Button onClick={() => setStep(2)} className="w-full">
-                Continue
-              </Button>
-            </>
+            <div className="animate-fade-in">
+              <h2 className="text-2xl font-heading text-text-primary mb-6 flex items-center gap-3">
+                <span className="text-accent-primary opacity-50">01</span>
+                Identity Matrix
+              </h2>
+              <div className="space-y-5">
+                <Input
+                  label="Entity Designation (Name)"
+                  placeholder="Enter your name"
+                  value={formData.name}
+                  onChange={(e: ChangeEvent<HTMLInputElement>) => setFormData(prev => ({ ...prev, name: e.target.value }))}
+                />
+                <Textarea
+                  label="Consciousness Data (Bio)"
+                  placeholder="Describe your worldview, beliefs, and core values..."
+                  rows={6}
+                  value={formData.bio}
+                  onChange={(e: ChangeEvent<HTMLTextAreaElement>) => setFormData(prev => ({ ...prev, bio: e.target.value }))}
+                />
+                <Textarea
+                  label="External Synapse Links (optional)"
+                  placeholder="One URL per line - represent your digital footprint..."
+                  rows={3}
+                  value={formData.referenceLinks}
+                  onChange={(e: ChangeEvent<HTMLTextAreaElement>) => setFormData(prev => ({ ...prev, referenceLinks: e.target.value }))}
+                />
+                <Button onClick={() => setStep(2)} className="w-full group">
+                  Initialize Neural Link
+                  <svg className="w-5 h-5 ml-2 transition-transform group-hover:translate-x-1" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                    <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M13 7l5 5m0 0l-5 5m5-5H6" />
+                  </svg>
+                </Button>
+              </div>
+            </div>
           )}
 
           {step === 2 && (
-            <>
-              <h2 className="text-xl font-heading text-text-primary mb-4">Select AI Provider</h2>
+            <div className="animate-fade-in">
+              <h2 className="text-2xl font-heading text-text-primary mb-6 flex items-center gap-3">
+                <span className="text-accent-primary opacity-50">02</span>
+                Compute Provider
+              </h2>
               <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
                 {providerOptions.map(opt => (
-                  <Card
+                  <div
                     key={opt.value}
-                    glow={formData.provider === opt.value}
                     onClick={() => handleProviderChange(opt.value as AIProvider)}
-                    className={formData.provider === opt.value ? 'border-accent-primary' : ''}
+                    className={`p-4 rounded-xl border transition-all cursor-pointer group ${
+                      formData.provider === opt.value
+                        ? 'bg-accent-primary/10 border-accent-primary shadow-[0_0_20px_rgba(0,240,255,0.1)]'
+                        : 'bg-bg-tertiary/20 border-border hover:border-accent-primary/40'
+                    }`}
                   >
-                    <h3 className="text-lg font-semibold text-text-primary">{opt.label}</h3>
-                    <p className="text-sm text-text-secondary mt-1">{opt.desc}</p>
-                  </Card>
+                    <h3 className={`text-lg font-semibold transition-colors ${formData.provider === opt.value ? 'text-accent-primary' : 'text-text-primary'}`}>
+                      {opt.label}
+                    </h3>
+                    <p className="text-xs text-text-secondary mt-1 group-hover:text-text-primary transition-colors">{opt.desc}</p>
+                  </div>
                 ))}
               </div>
-              <Button onClick={() => setStep(3)} className="w-full mt-4">
-                Continue
-              </Button>
-            </>
+              <div className="flex gap-3 mt-8">
+                <Button variant="ghost" onClick={() => setStep(1)} className="flex-1">Back</Button>
+                <Button onClick={() => setStep(3)} className="flex-[2]">Select Hardware</Button>
+              </div>
+            </div>
           )}
 
           {step === 3 && (
-            <>
-              <h2 className="text-xl font-heading text-text-primary mb-4">Select Model</h2>
+            <div className="animate-fade-in">
+              <h2 className="text-2xl font-heading text-text-primary mb-6 flex items-center gap-3">
+                <span className="text-accent-primary opacity-50">03</span>
+                Intelligence Model
+              </h2>
               {loadingModels ? (
-                <div className="text-center py-8">
-                  <div className="animate-spin w-8 h-8 border-2 border-accent-primary border-t-transparent rounded-full mx-auto mb-4" />
-                  <p className="text-text-secondary">Loading available models...</p>
+                <div className="text-center py-12">
+                  <div className="animate-spin w-10 h-10 border-2 border-accent-primary border-t-transparent rounded-full mx-auto mb-4" />
+                  <p className="text-text-secondary font-mono text-xs uppercase tracking-widest">Accessing model registry...</p>
                 </div>
               ) : (
-                <div className="grid grid-cols-1 gap-3 max-h-96 overflow-y-auto">
+                <div className="grid grid-cols-1 gap-3 max-h-[400px] overflow-y-auto pr-2 custom-scrollbar">
                   {models.map(model => (
-                    <Card
+                    <div
                       key={model.id}
-                      glow={formData.model === model.id}
                       onClick={() => setFormData(prev => ({ ...prev, model: model.id }))}
-                      className={formData.model === model.id ? 'border-accent-primary' : ''}
+                      className={`p-4 rounded-xl border transition-all cursor-pointer group ${
+                        formData.model === model.id
+                          ? 'bg-accent-tertiary/10 border-accent-tertiary shadow-[0_0_20px_rgba(123,44,191,0.1)]'
+                          : 'bg-bg-tertiary/20 border-border hover:border-accent-tertiary/40'
+                      }`}
                     >
                       <div className="flex items-center justify-between">
                         <div>
-                          <h3 className="text-lg font-semibold text-text-primary">{model.name}</h3>
-                          <p className="text-sm text-text-secondary">
-                            Context: {model.contextLength ? `${Math.round(model.contextLength / 1000)}K` : 'N/A'} tokens
+                          <h3 className={`text-sm font-semibold transition-colors ${formData.model === model.id ? 'text-accent-tertiary' : 'text-text-primary'}`}>
+                            {model.name}
+                          </h3>
+                          <p className="text-[10px] text-text-secondary font-mono mt-1">
+                            CTX_LEN: {model.contextLength ? `${Math.round(model.contextLength / 1000)}K` : 'AUTO'}
                           </p>
                         </div>
-                        <div className="flex gap-2">
+                        <div className="flex gap-1.5">
                           {model.capabilities.map(cap => (
                             <span
                               key={cap}
-                              className="px-2 py-1 text-xs rounded bg-accent-tertiary/20 text-accent-primary"
+                              className="px-1.5 py-0.5 text-[9px] uppercase font-bold rounded bg-bg-primary/50 text-text-secondary border border-border"
                             >
-                              {cap === 'text' ? 'Text' : cap === 'vision' ? 'Vision' : 'Image'}
+                              {cap}
                             </span>
                           ))}
                         </div>
                       </div>
-                    </Card>
+                    </div>
                   ))}
                 </div>
               )}
               
               {models.length === 0 && !loadingModels && (
-                <p className="text-center text-text-secondary py-4">
-                  No models available. Configure API key in Settings.
-                </p>
+                <div className="text-center py-8 bg-error/5 border border-error/20 rounded-xl">
+                  <p className="text-error text-sm font-mono uppercase tracking-tighter">No models detected. Verify API keys in Settings.</p>
+                </div>
               )}
               
-              <Button onClick={() => setStep(4)} className="w-full mt-4" disabled={!formData.model}>
-                Continue
-              </Button>
-            </>
+              <div className="flex gap-3 mt-8">
+                <Button variant="ghost" onClick={() => setStep(2)} className="flex-1">Back</Button>
+                <Button onClick={() => setStep(4)} className="flex-[2]" disabled={!formData.model}>Review Protocol</Button>
+              </div>
+            </div>
           )}
 
           {step === 4 && (
-            <>
-              <h2 className="text-xl font-heading text-text-primary mb-4">Review & Create</h2>
+            <div className="animate-fade-in">
+              <h2 className="text-2xl font-heading text-text-primary mb-6 flex items-center gap-3">
+                <span className="text-accent-primary opacity-50">04</span>
+                Simulation Ready
+              </h2>
               <div className="space-y-4">
-                <div className="p-4 bg-bg-tertiary rounded-lg">
-                  <h3 className="text-sm text-text-secondary mb-1">Name</h3>
-                  <p className="text-text-primary">{formData.name}</p>
+                <div className="p-4 bg-bg-tertiary/30 border border-border/50 rounded-xl">
+                  <h3 className="text-[10px] text-text-secondary uppercase tracking-widest font-bold mb-1">Identity</h3>
+                  <p className="text-text-primary font-semibold">{formData.name}</p>
                 </div>
-                <div className="p-4 bg-bg-tertiary rounded-lg">
-                  <h3 className="text-sm text-text-secondary mb-1">Bio</h3>
-                  <p className="text-text-primary text-sm">{formData.bio.substring(0, 200)}...</p>
+                <div className="p-4 bg-bg-tertiary/30 border border-border/50 rounded-xl">
+                  <h3 className="text-[10px] text-text-secondary uppercase tracking-widest font-bold mb-1">Core Bio</h3>
+                  <p className="text-text-secondary text-sm line-clamp-2">{formData.bio}</p>
                 </div>
-                <div className="p-4 bg-bg-tertiary rounded-lg">
-                  <h3 className="text-sm text-text-secondary mb-1">Provider & Model</h3>
-                  <p className="text-text-primary">
-                    {providerOptions.find(p => p.value === formData.provider)?.label} - {models.find(m => m.id === formData.model)?.name || formData.model}
+                <div className="p-4 bg-bg-tertiary/30 border border-border/50 rounded-xl">
+                  <h3 className="text-[10px] text-text-secondary uppercase tracking-widest font-bold mb-1">Logic Configuration</h3>
+                  <p className="text-text-primary text-sm">
+                    {providerOptions.find(p => p.value === formData.provider)?.label} <span className="text-text-secondary mx-1">/</span> {models.find(m => m.id === formData.model)?.name || formData.model}
                   </p>
                 </div>
               </div>
               
-              {error && <p className="text-error text-sm mt-2">{error}</p>}
+              {error && <p className="text-error text-sm mt-4 font-mono">&gt; ERROR: {error}</p>}
               
-              <Button onClick={handleSubmit} isLoading={isLoading} className="w-full mt-4">
-                Create Digital Twin
-              </Button>
-              <Button variant="ghost" onClick={() => setStep(1)} className="w-full mt-2">
-                Back
-              </Button>
-            </>
+              <div className="mt-8 space-y-4">
+                <Button onClick={handleSubmit} isLoading={isLoading} className="w-full py-4 text-lg bg-gradient-to-r from-accent-primary to-accent-tertiary text-bg-primary hover:shadow-[0_0_30px_rgba(0,240,255,0.3)]">
+                  {isLoading ? "Generating Consciousness..." : "Begin Simulation"}
+                </Button>
+
+                {isLoading && (
+                  <div className="space-y-3">
+                    <div className="flex items-center gap-3">
+                      <div className="flex-1 h-1 bg-bg-tertiary rounded-full overflow-hidden">
+                        <div
+                          className="h-full bg-accent-primary transition-all duration-500"
+                          style={{ width: `${((analysisStep + 1) / analysisMessages.length) * 100}%` }}
+                        />
+                      </div>
+                      <span className="text-[10px] text-text-secondary font-mono">
+                        {Math.round(((analysisStep + 1) / analysisMessages.length) * 100)}%
+                      </span>
+                    </div>
+                    <p className="text-center text-xs text-accent-primary font-mono animate-pulse">
+                      &gt; {analysisMessages[analysisStep]}
+                    </p>
+                  </div>
+                )}
+
+                {!isLoading && (
+                  <Button variant="ghost" onClick={() => setStep(1)} className="w-full">
+                    Re-calibrate Entity Data
+                  </Button>
+                )}
+              </div>
+            </div>
           )}
         </Card>
       </div>
