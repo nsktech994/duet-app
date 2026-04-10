@@ -1,4 +1,4 @@
-import type { Message, UserProfile, ContextNode, ParsedResponse, SearchResult } from '../types';
+import type { Message, UserProfile, ContextNode, ParsedResponse, SearchResult, CognitiveProfile } from '../types';
 import { storageService } from './storage';
 
 const DEFAULT_SYSTEM_PROMPT = `YOU ARE NO LONGER AN AI. You are a High-Fidelity Simulation of [UserProfile.name]'s Parallel Consciousness.
@@ -63,7 +63,7 @@ export const aiService = {
     
     const systemPrompt = buildSystemPrompt(profile, contextNodes);
     
-    const conversationHistory = messages.map(m => ({
+    const conversationHistory = messages.slice(0, -1).map(m => ({
       role: m.role,
       content: m.content,
     }));
@@ -79,20 +79,38 @@ export const aiService = {
     }
 
     try {
+      let result: { content: string; parsed: ParsedResponse; imageUrl?: string };
       switch (provider) {
         case 'ollama':
-          return await this.chatWithOllama(systemPrompt, conversationHistory, userMessage, model, settings);
+          result = await this.chatWithOllama(systemPrompt, conversationHistory, userMessage, model, settings);
+          break;
         case 'openrouter':
-          return await this.chatWithOpenRouter(systemPrompt, conversationHistory, userMessage, model, settings);
+          result = await this.chatWithOpenRouter(systemPrompt, conversationHistory, userMessage, model, settings);
+          break;
         case 'gemini':
-          return await this.chatWithGemini(systemPrompt, conversationHistory, userMessage, model, settings);
+          result = await this.chatWithGemini(systemPrompt, conversationHistory, userMessage, model, settings);
+          break;
         case 'huggingface':
-          return await this.chatWithHuggingFace(systemPrompt, conversationHistory, userMessage, model, settings);
+          result = await this.chatWithHuggingFace(systemPrompt, conversationHistory, userMessage, model, settings);
+          break;
         case 'localai':
-          return await this.chatWithLocalAI(systemPrompt, conversationHistory, userMessage, model, settings);
+          result = await this.chatWithLocalAI(systemPrompt, conversationHistory, userMessage, model, settings);
+          break;
         default:
           throw new Error(`Unknown provider: ${provider}`);
       }
+
+      // Handle Automatic Sketch Generation
+      if (result.parsed.sketch) {
+        try {
+          const sketchUrl = await this.generateSketch(result.parsed.sketch);
+          result.imageUrl = sketchUrl;
+        } catch (e) {
+          console.error('Auto sketch generation failed:', e);
+        }
+      }
+
+      return result;
     } catch (error) {
       console.error('AI chat error:', error);
       throw error;
@@ -271,9 +289,12 @@ export const aiService = {
     };
   },
 
-  async analyzeIdentity(bio: string, referenceLinks: string[]): Promise<{ profile: string; cognitiveProfile: any }> {
+  async analyzeIdentity(bio: string, referenceLinks: string[]): Promise<{ profile: string; cognitiveProfile: CognitiveProfile }> {
     const settings = storageService.getSettings();
-    const model = settings.defaultModel;
+    const profile = storageService.getActiveProfile();
+
+    const provider = profile?.preferredProvider || settings.defaultProvider;
+    const model = profile?.preferredModel || settings.defaultModel;
     
     const prompt = `Analyze the following user profile and generate a detailed cognitive profile that explains how this person perceives the world differently from a standard AI.
 
@@ -297,17 +318,32 @@ Generate a JSON response with the following structure:
 }`;
 
     try {
-      const result = await this.chatWithOpenRouter(
-        'You are an expert at analyzing personality, ideology, and cognitive patterns. Generate detailed JSON analysis.',
-        [],
-        prompt,
-        model,
-        settings
-      );
+      let result;
+      const systemMsg = 'You are an expert at analyzing personality, ideology, and cognitive patterns. Generate detailed JSON analysis.';
+
+      switch (provider) {
+        case 'ollama':
+          result = await this.chatWithOllama(systemMsg, [], prompt, model, settings);
+          break;
+        case 'openrouter':
+          result = await this.chatWithOpenRouter(systemMsg, [], prompt, model, settings);
+          break;
+        case 'gemini':
+          result = await this.chatWithGemini(systemMsg, [], prompt, model, settings);
+          break;
+        case 'huggingface':
+          result = await this.chatWithHuggingFace(systemMsg, [], prompt, model, settings);
+          break;
+        case 'localai':
+          result = await this.chatWithLocalAI(systemMsg, [], prompt, model, settings);
+          break;
+        default:
+          throw new Error(`Unknown provider: ${provider}`);
+      }
       
       const jsonMatch = result.content.match(/\{[\s\S]*\}/);
       if (jsonMatch) {
-        const cognitiveProfile = JSON.parse(jsonMatch[0]);
+        const cognitiveProfile = JSON.parse(jsonMatch[0]) as CognitiveProfile;
         return {
           profile: result.content,
           cognitiveProfile,
@@ -451,10 +487,12 @@ Generate a JSON response with the following structure:
           body: JSON.stringify({ query }),
         });
         if (response.ok) {
-          const data = await response.json();
+          const data = await response.json() as { results: SearchResult[] };
           return data.results || [];
         }
-      } catch {}
+      } catch (e) {
+        console.error('Gemini search error:', e);
+      }
     }
 
     return [];
@@ -484,7 +522,7 @@ Generate a JSON response with the following structure:
         title,
         summary: result.content.substring(0, 200),
       };
-    } catch (e) {
+    } catch {
       return { title: url, summary: 'Could not fetch content' };
     }
   },

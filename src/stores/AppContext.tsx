@@ -1,8 +1,9 @@
 import { createContext, useContext, useState, useEffect, type ReactNode } from 'react';
-import type { UserProfile, Chat, Message, Settings, AIProvider, AIModel } from '../types';
+import type { UserProfile, Chat, Message, Settings, AIProvider, AIModel, ContextNode } from '../types';
 import { storageService } from '../services/storage';
 import { aiService } from '../services/ai';
 import { modelService } from '../services/models';
+import { Toast } from '../components/ui/Toast';
 
 interface AppState {
   profile: UserProfile | null;
@@ -12,6 +13,7 @@ interface AppState {
   availableModels: Record<AIProvider, AIModel[]>;
   isLoading: boolean;
   error: string | null;
+  toast: { message: string; type: 'success' | 'error' | 'info' } | null;
 }
 
 interface AppContextType extends AppState {
@@ -25,6 +27,9 @@ interface AppContextType extends AppState {
   analyzeAndCreateProfile: (name: string, bio: string, referenceLinks: string[], provider: AIProvider, model: string) => Promise<void>;
   generateAvatar: () => Promise<void>;
   fetchModels: (provider: AIProvider) => Promise<void>;
+  showToast: (message: string, type?: 'success' | 'error' | 'info') => void;
+  addContextNode: (node: Omit<ContextNode, 'id' | 'addedAt'>) => void;
+  removeContextNode: (nodeId: string) => void;
 }
 
 const AppContext = createContext<AppContextType | null>(null);
@@ -38,6 +43,7 @@ export function AppProvider({ children }: { children: ReactNode }) {
     availableModels: {} as Record<AIProvider, AIModel[]>,
     isLoading: false,
     error: null,
+    toast: null,
   });
 
   useEffect(() => {
@@ -124,6 +130,7 @@ export function AppProvider({ children }: { children: ReactNode }) {
     if (!state.profile) return;
     const chat = storageService.createChat(state.profile.id);
     setState(s => ({ ...s, chats: [...s.chats, chat], activeChat: chat }));
+    showToast('New conversation started', 'success');
   };
 
   const deleteChat = (chatId: string) => {
@@ -201,6 +208,48 @@ export function AppProvider({ children }: { children: ReactNode }) {
   const updateSettings = (settings: Settings) => {
     storageService.saveSettings(settings);
     setState(s => ({ ...s, settings }));
+    showToast('Settings updated', 'success');
+  };
+
+  const showToast = (message: string, type: 'success' | 'error' | 'info' = 'info') => {
+    setState(s => ({ ...s, toast: { message, type } }));
+    setTimeout(() => {
+      setState(s => ({ ...s, toast: null }));
+    }, 3000);
+  };
+
+  const addContextNode = (nodeData: Omit<ContextNode, 'id' | 'addedAt'>) => {
+    if (!state.activeChat) return;
+    const newNode: ContextNode = {
+      ...nodeData,
+      id: Date.now().toString(),
+      addedAt: new Date().toISOString(),
+    };
+    storageService.addContextNode(state.activeChat.id, newNode);
+    const updatedChat = storageService.getChat(state.activeChat.id);
+    if (updatedChat) {
+      setState(s => ({
+        ...s,
+        activeChat: updatedChat,
+        chats: s.chats.map(c => c.id === updatedChat.id ? updatedChat : c),
+      }));
+      showToast('Knowledge node added', 'success');
+    }
+  };
+
+  const removeContextNode = (nodeId: string) => {
+    if (!state.activeChat) return;
+    const updatedChat = storageService.getChat(state.activeChat.id);
+    if (updatedChat) {
+      updatedChat.contextNodes = updatedChat.contextNodes.filter(n => n.id !== nodeId);
+      storageService.saveChat(updatedChat);
+      setState(s => ({
+        ...s,
+        activeChat: updatedChat,
+        chats: s.chats.map(c => c.id === updatedChat.id ? updatedChat : c),
+      }));
+      showToast('Knowledge node removed', 'info');
+    }
   };
 
   return (
@@ -217,9 +266,19 @@ export function AppProvider({ children }: { children: ReactNode }) {
         analyzeAndCreateProfile,
         generateAvatar,
         fetchModels,
+        showToast,
+        addContextNode,
+        removeContextNode,
       }}
     >
       {children}
+      {state.toast && (
+        <Toast
+          message={state.toast.message}
+          type={state.toast.type}
+          onClose={() => setState(s => ({ ...s, toast: null }))}
+        />
+      )}
     </AppContext.Provider>
   );
 }

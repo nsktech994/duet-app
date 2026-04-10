@@ -52,6 +52,41 @@ export function SettingsPage() {
     setLoadingModels(false);
   };
 
+  const [testingConnection, setTestingConnection] = useState<string | null>(null);
+
+  const handleTestConnection = async (provider: string) => {
+    setTestingConnection(provider);
+    try {
+      let success = false;
+      if (provider === 'ollama') {
+        const models = await modelService.fetchOllamaModels();
+        success = models.length > 0;
+      } else if (provider === 'localai') {
+        const models = await modelService.fetchLocalAIModels();
+        success = models.length > 0;
+      } else if (provider === 'openrouter') {
+        const models = await modelService.fetchOpenRouterModels();
+        success = models.length > 0;
+      } else if (provider === 'gemini') {
+        const models = await modelService.fetchGeminiModels();
+        success = models.length > 0;
+      } else if (provider === 'huggingface') {
+        const models = await modelService.fetchHuggingFaceModels();
+        success = models.length > 0;
+      }
+
+      if (success) {
+        alert(`${provider} connection successful!`);
+      } else {
+        alert(`${provider} connection failed. Please check your settings.`);
+      }
+    } catch (e) {
+      alert(`Error testing ${provider}: ${String(e)}`);
+    } finally {
+      setTestingConnection(null);
+    }
+  };
+
   const handleSaveApiKeys = () => {
     updateSettings({
       ...settings,
@@ -66,7 +101,7 @@ export function SettingsPage() {
       webSearchEndpoint: endpoints.webSearch || undefined,
     });
     modelService.clearCache();
-    alert('API settings saved! Model cache cleared.');
+    // Toast is handled by AppContext now
   };
 
   const handleSaveProfile = () => {
@@ -109,67 +144,128 @@ export function SettingsPage() {
         </div>
 
         {/* API Keys Section */}
-        <Card>
-          <h2 className="text-xl font-heading text-text-primary mb-4">API Keys</h2>
-          <p className="text-text-secondary text-sm mb-6">
-            Configure your API keys for cloud-based AI providers. Local providers (LocalAI, Ollama) don't require API keys but need running services.
-          </p>
-          
-          <div className="space-y-4">
-            <Input
-              label="OpenRouter API Key"
-              type="password"
-              placeholder="sk-or-..."
-              value={apiKeys.openrouter}
-              onChange={(e: ChangeEvent<HTMLInputElement>) => setApiKeys(prev => ({ ...prev, openrouter: e.target.value }))}
-            />
-            <Input
-              label="Google Gemini API Key"
-              type="password"
-              placeholder="AIza..."
-              value={apiKeys.gemini}
-              onChange={(e: ChangeEvent<HTMLInputElement>) => setApiKeys(prev => ({ ...prev, gemini: e.target.value }))}
-            />
-            <Input
-              label="Hugging Face API Token"
-              type="password"
-              placeholder="hf_..."
-              value={apiKeys.huggingface}
-              onChange={(e: ChangeEvent<HTMLInputElement>) => setApiKeys(prev => ({ ...prev, huggingface: e.target.value }))}
-            />
-            <Input
-              label="LocalAI API Key (optional)"
-              type="password"
-              placeholder="..."
-              value={apiKeys.localai}
-              onChange={(e: ChangeEvent<HTMLInputElement>) => setApiKeys(prev => ({ ...prev, localai: e.target.value }))}
-            />
+        <Card className="border-accent-primary/20 bg-bg-secondary/60 backdrop-blur-md">
+          <div className="flex items-center justify-between mb-6">
+            <h2 className="text-xl font-heading text-text-primary flex items-center gap-2">
+              <span className="w-2 h-2 rounded-full bg-accent-primary animate-pulse"></span>
+              API Integration
+            </h2>
+            <div className="text-[10px] font-mono text-text-secondary uppercase tracking-tighter">Status: Authenticated</div>
           </div>
 
-          <h3 className="text-lg font-semibold text-text-primary mt-6 mb-4">Endpoints</h3>
-          <div className="space-y-4">
-            <Input
-              label="LocalAI Endpoint"
-              placeholder="http://localhost:8080"
-              value={endpoints.localAI}
-              onChange={(e: ChangeEvent<HTMLInputElement>) => setEndpoints(prev => ({ ...prev, localAI: e.target.value }))}
-            />
-            <Input
-              label="Ollama Endpoint"
-              placeholder="http://localhost:11434"
-              value={endpoints.ollama}
-              onChange={(e: ChangeEvent<HTMLInputElement>) => setEndpoints(prev => ({ ...prev, ollama: e.target.value }))}
-            />
-            <Input
-              label="Web Search Endpoint (optional)"
-              placeholder="http://localhost:8080"
-              value={endpoints.webSearch}
-              onChange={(e: ChangeEvent<HTMLInputElement>) => setEndpoints(prev => ({ ...prev, webSearch: e.target.value }))}
-            />
+          <div className="space-y-6">
+            <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
+              <div className="space-y-4">
+                <div className="relative group">
+                  <Input
+                    label="OpenRouter API Key"
+                    type="password"
+                    placeholder="sk-or-..."
+                    value={apiKeys.openrouter}
+                    onChange={(e: ChangeEvent<HTMLInputElement>) => setApiKeys(prev => ({ ...prev, openrouter: e.target.value }))}
+                  />
+                  <Button
+                    variant="ghost" size="sm"
+                    className="absolute bottom-1.5 right-1 text-[10px] h-7 px-2"
+                    onClick={() => handleTestConnection('openrouter')}
+                    isLoading={testingConnection === 'openrouter'}
+                  >Test</Button>
+                </div>
+                <div className="relative group">
+                  <Input
+                    label="Google Gemini API Key"
+                    type="password"
+                    placeholder="AIza..."
+                    value={apiKeys.gemini}
+                    onChange={(e: ChangeEvent<HTMLInputElement>) => setApiKeys(prev => ({ ...prev, gemini: e.target.value }))}
+                  />
+                  <Button
+                    variant="ghost" size="sm"
+                    className="absolute bottom-1.5 right-1 text-[10px] h-7 px-2"
+                    onClick={() => handleTestConnection('gemini')}
+                    isLoading={testingConnection === 'gemini'}
+                  >Test</Button>
+                </div>
+              </div>
+              <div className="space-y-4">
+                <div className="relative group">
+                  <Input
+                    label="Hugging Face API Token"
+                    type="password"
+                    placeholder="hf_..."
+                    value={apiKeys.huggingface}
+                    onChange={(e: ChangeEvent<HTMLInputElement>) => setApiKeys(prev => ({ ...prev, huggingface: e.target.value }))}
+                  />
+                  <Button
+                    variant="ghost" size="sm"
+                    className="absolute bottom-1.5 right-1 text-[10px] h-7 px-2"
+                    onClick={() => handleTestConnection('huggingface')}
+                    isLoading={testingConnection === 'huggingface'}
+                  >Test</Button>
+                </div>
+                <div className="relative group">
+                  <Input
+                    label="LocalAI API Key"
+                    type="password"
+                    placeholder="optional"
+                    value={apiKeys.localai}
+                    onChange={(e: ChangeEvent<HTMLInputElement>) => setApiKeys(prev => ({ ...prev, localai: e.target.value }))}
+                  />
+                  <Button
+                    variant="ghost" size="sm"
+                    className="absolute bottom-1.5 right-1 text-[10px] h-7 px-2"
+                    onClick={() => handleTestConnection('localai')}
+                    isLoading={testingConnection === 'localai'}
+                  >Test</Button>
+                </div>
+              </div>
+            </div>
+
+            <div className="pt-6 border-t border-border/50">
+              <h3 className="text-sm font-heading text-text-secondary uppercase tracking-widest mb-4">Network Endpoints</h3>
+              <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
+                <div className="relative">
+                  <Input
+                    label="LocalAI Endpoint"
+                    placeholder="http://localhost:8080"
+                    value={endpoints.localAI}
+                    onChange={(e: ChangeEvent<HTMLInputElement>) => setEndpoints(prev => ({ ...prev, localAI: e.target.value }))}
+                  />
+                  <Button
+                    variant="ghost" size="sm"
+                    className="absolute bottom-1.5 right-1 text-[10px] h-7 px-2"
+                    onClick={() => handleTestConnection('localai')}
+                    isLoading={testingConnection === 'localai'}
+                  >Ping</Button>
+                </div>
+                <div className="relative">
+                  <Input
+                    label="Ollama Endpoint"
+                    placeholder="http://localhost:11434"
+                    value={endpoints.ollama}
+                    onChange={(e: ChangeEvent<HTMLInputElement>) => setEndpoints(prev => ({ ...prev, ollama: e.target.value }))}
+                  />
+                  <Button
+                    variant="ghost" size="sm"
+                    className="absolute bottom-1.5 right-1 text-[10px] h-7 px-2"
+                    onClick={() => handleTestConnection('ollama')}
+                    isLoading={testingConnection === 'ollama'}
+                  >Ping</Button>
+                </div>
+              </div>
+              <div className="mt-4">
+                <Input
+                  label="Web Search Endpoint (SearXNG / DDG)"
+                  placeholder="http://localhost:8080"
+                  value={endpoints.webSearch}
+                  onChange={(e: ChangeEvent<HTMLInputElement>) => setEndpoints(prev => ({ ...prev, webSearch: e.target.value }))}
+                />
+              </div>
+            </div>
           </div>
 
-          <Button onClick={handleSaveApiKeys} className="w-full mt-6">
-            Save API Settings
+          <Button onClick={handleSaveApiKeys} className="w-full mt-8 bg-accent-primary/10 border border-accent-primary/30 hover:bg-accent-primary/20 text-accent-primary">
+            Sync Integration Settings
           </Button>
         </Card>
 
